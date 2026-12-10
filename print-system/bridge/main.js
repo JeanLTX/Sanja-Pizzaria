@@ -8,6 +8,7 @@ const APP_NAME = 'Impressão';
 const DEFAULT_PRINT_LAYOUT = Object.freeze({
     paperWidthMm: 80,
     columns: 48,
+    fontSizePt: 10,
     leftMargin: 0,
     topPadding: 0,
     bottomPadding: 2,
@@ -238,6 +239,63 @@ async function heartbeat() {
     });
 }
 
+let lastRemoteSettingsSyncAt = 0;
+
+function getPrintSettingsPayload() {
+    return {
+        autoPrint: !!config.autoPrint,
+        testMode: !!config.testMode,
+        printLayout: {
+            ...DEFAULT_PRINT_LAYOUT,
+            ...(config.printLayout || {})
+        }
+    };
+}
+
+async function syncRemotePrintSettings() {
+    if (!config?.bridgeToken || Date.now() - lastRemoteSettingsSyncAt < 15000) return;
+    lastRemoteSettingsSyncAt = Date.now();
+
+    if (config.pendingRemoteSettingsSync) {
+        const saved = await callRpc('bridge_save_print_settings', {
+            p_token: config.bridgeToken,
+            p_settings: getPrintSettingsPayload()
+        });
+        config.remoteSettingsUpdatedAt = saved?.updatedAt || config.remoteSettingsUpdatedAt;
+        delete config.pendingRemoteSettingsSync;
+        fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf8');
+        log('Preferências locais pendentes sincronizadas com o painel móvel.');
+        return;
+    }
+
+    await callRpc('bridge_initialize_print_settings', {
+        p_token: config.bridgeToken,
+        p_settings: getPrintSettingsPayload()
+    });
+
+    const remote = await callRpc('bridge_get_print_settings', {
+        p_token: config.bridgeToken
+    });
+    if (!remote?.updatedAt) return;
+
+    const remoteTime = Date.parse(remote.updatedAt);
+    const localTime = Date.parse(config.remoteSettingsUpdatedAt || '1970-01-01T00:00:00.000Z');
+    if (!Number.isFinite(remoteTime) || remoteTime <= localTime) return;
+
+    config = {
+        ...config,
+        autoPrint: remote.autoPrint === true,
+        testMode: remote.testMode === true,
+        printLayout: {
+            ...DEFAULT_PRINT_LAYOUT,
+            ...(remote.printLayout || {})
+        },
+        remoteSettingsUpdatedAt: remote.updatedAt
+    };
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf8');
+    log('Preferências remotas de impressão sincronizadas.');
+}
+
 async function claimNextJob() {
     return callRpc('claim_print_job', {
         p_token: config.bridgeToken
@@ -451,36 +509,45 @@ function alignPrintLine(text, columns, mode) {
     return value.padEnd(columns, ' ');
 }
 
-function printWithWindows(job) {
-    return new Promise((resolve, reject) => {
-        const receipt = formatReceiptOutput(buildReceipt(job));
-        if (config.testMode) {
-            const output = path.join(app.getPath('userData'), `teste-pedido-${Date.now()}.txt`);
-            fs.writeFileSync(output, receipt, 'utf8');
-            return resolve({ test: true, output });
-        }
-
-        if (!config.printerName) {
-            return reject(new Error('Nenhuma impressora foi selecionada. Vá em Impressora e escolha uma antes de imprimir.'));
-        }
-
-        const tempFile = path.join(os.tmpdir(), `jean-print-${job.job_id}.txt`);
-        fs.writeFileSync(tempFile, receipt, 'utf8');
-
-        const ps = '$ErrorActionPreference="Stop"; ' +
-            `Get-Content -Raw -LiteralPath ${JSON.stringify(tempFile)} | Out-Printer -Name ${JSON.stringify(config.printerName)}`;
-
-        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true }, (error, stdout, stderr) => {
-            try { fs.unlinkSync(tempFile); } catch {}
-            if (error) {
-                log('Falha no envio para a impressora', new Error(stderr || error.message));
-                return reject(new Error('Não foi possível enviar a comanda para a impressora. Verifique se ela está ligada, conectada e selecionada no aplicativo.'));
-            }
-            resolve({ test: false });
-        });
-    });
+function escapePrintHtml(value) {
+    return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(new RegExp(String.fromCharCode(39), "g"), "&#39;");
 }
 
+function buildPrintDocument(receipt, layout) {
+    const widthMm = Math.max(58, Math.min(80, Number(layout.paperWidthMm) || 80));
+    const fontSizePt = Math.max(8, Math.min(16, Number(layout.fontSizePt) || 10));
+    const topMm = Math.max(0, Math.min(20, Number(layout.topPadding) || 0));
+    const bottomMm = Math.max(0, Math.min(10, Number(layout.bottomPadding) || 0));
+    const lineHeight = 1.2;
+    return '<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><style>' +
+        '@page{margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;width:' + widthMm + 'mm;background:#fff}body{color:#111}' +
+        '.receipt{width:100%;margin:0;padding:' + topMm + 'mm 1.5mm ' + bottomMm + 'mm;font-family:Arial,"Segoe UI",sans-serif;font-size:' + fontSizePt + 'pt;line-height:' + lineHeight + ';font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}' +
+        '</style></head><body><div class="receipt">' + escapePrintHtml(receipt) + '</div></body></html>';
+}
+
+async function printWithWindows(job) {
+    const receipt = formatReceiptOutput(buildReceipt(job));
+    if (config.testMode) {
+        const output = path.join(app.getPath("userData"), "teste-pedido-" + Date.now() + ".txt");
+        fs.writeFileSync(output, receipt, "utf8"); return { test:true, output };
+    }
+    if (!config.printerName) throw new Error("Nenhuma impressora foi selecionada. V\u00e1 em Impressora e escolha uma antes de imprimir.");
+    const layout = { ...DEFAULT_PRINT_LAYOUT, ...(config.printLayout || {}) };
+    const widthMm = Math.max(58, Math.min(80, Number(layout.paperWidthMm) || 80));
+    const printWindow = new BrowserWindow({ show:false, width:Math.ceil(widthMm*96/25.4), height:1200, backgroundColor:"#ffffff", autoHideMenuBar:true, webPreferences:{ sandbox:true, contextIsolation:true, nodeIntegration:false } });
+    try {
+        await printWindow.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(buildPrintDocument(receipt, layout)));
+        const contentHeightPx = await printWindow.webContents.executeJavaScript("Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)");
+        const heightMicrons = Math.max(40000, Math.ceil(Number(contentHeightPx || 1) * 25400 / 96) + 8000);
+        return await new Promise((resolve,reject) => {
+            printWindow.webContents.print({ silent:true, deviceName:config.printerName, printBackground:true, color:false, margins:{marginType:"none"}, pageSize:{width:widthMm*1000,height:heightMicrons}, scaleFactor:100 }, (success,failureReason) => {
+                if (!success) { log("Falha na impress\u00e3o pelo Electron", new Error(failureReason || "Motivo n\u00e3o informado")); reject(new Error("A impressora n\u00e3o conseguiu concluir a comanda. Verifique o papel, a conex\u00e3o e as prefer\u00eancias do dispositivo.")); return; }
+                resolve({ test:false });
+            });
+        });
+    } catch(error) { log("Falha ao preparar a impress\u00e3o pelo Electron", error); throw new Error(error.message || "N\u00e3o foi poss\u00edvel preparar a comanda para impress\u00e3o."); }
+    finally { if (!printWindow.isDestroyed()) printWindow.close(); }
+}
 async function processQueueOnce() {
     // No modo de teste, não consumimos a fila automática: o pedido continua pendente
     // até que o usuário faça uma impressão manual pelo painel.
@@ -534,6 +601,12 @@ async function refreshStatus() {
     try {
         const ok = await heartbeat();
         if (!ok) throw new Error('Este computador foi desativado pelo administrador.');
+        try {
+            await syncRemotePrintSettings();
+        } catch (settingsError) {
+            log('Não foi possível sincronizar as preferências remotas.', settingsError);
+            lastRemoteSettingsSyncAt = 0;
+        }
         await flushPendingCompletions();
         updateTray('🟢 Impressão — Online');
         if (windowRef && !windowRef.isDestroyed()) {
@@ -647,9 +720,31 @@ ipcMain.handle('list-printers', async () => {
 
 ipcMain.handle('open-data-folder', () => shell.openPath(app.getPath('userData')));
 
-ipcMain.handle('save-config', (_event, nextConfig) => {
+ipcMain.handle('save-config', async (_event, nextConfig) => {
     config = { ...config, ...nextConfig };
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf8');
+
+    const settingsChanged = ['autoPrint', 'testMode', 'printLayout']
+        .some(key => Object.prototype.hasOwnProperty.call(nextConfig || {}, key));
+    if (settingsChanged && config.bridgeToken) {
+        try {
+            const remote = await callRpc('bridge_save_print_settings', {
+                p_token: config.bridgeToken,
+                p_settings: getPrintSettingsPayload()
+            });
+            if (remote?.updatedAt) {
+                config.remoteSettingsUpdatedAt = remote.updatedAt;
+                delete config.pendingRemoteSettingsSync;
+                lastRemoteSettingsSyncAt = Date.now();
+                fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf8');
+            }
+        } catch (error) {
+            config.pendingRemoteSettingsSync = true;
+            fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf8');
+            log('Preferências salvas localmente, mas não foi possível sincronizá-las com o painel móvel.', error);
+        }
+    }
+
     return config;
 });
 
