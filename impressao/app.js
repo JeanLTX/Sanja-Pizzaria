@@ -23,6 +23,8 @@
     historyFilter: 'all',
     activeTab: 'queue',
     loading: false,
+    deferredInstallPrompt: null,
+    selectedInstallPlatform: 'ios',
     toastTimer: null
   };
 
@@ -428,6 +430,88 @@
     syncSettingsForm();
   }
 
+  function isStandaloneApp() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function detectInstallPlatform() {
+    const userAgent = navigator.userAgent || '';
+    const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    if (/iPhone|iPad|iPod/i.test(userAgent) || isIPadOS) return 'ios';
+    if (/Android/i.test(userAgent)) return 'android';
+    return 'ios';
+  }
+
+  function updateInstallPromptButton() {
+    $('installPromptButton').hidden = state.selectedInstallPlatform !== 'android' || !state.deferredInstallPrompt;
+  }
+
+  function selectInstallPlatform(platform) {
+    state.selectedInstallPlatform = platform;
+
+    document.querySelectorAll('[data-install-platform]').forEach((button) => {
+      const isActive = button.dataset.installPlatform === platform;
+      button.classList.toggle('is-active', isActive);
+      button.setAttribute('aria-pressed', String(isActive));
+    });
+
+    $('installInstructionsIos').hidden = platform !== 'ios';
+    $('installInstructionsAndroid').hidden = platform !== 'android';
+    updateInstallPromptButton();
+  }
+
+  function setupInstallGuide() {
+    if (isStandaloneApp()) {
+      $('installGuide').hidden = true;
+      return;
+    }
+
+    selectInstallPlatform(detectInstallPlatform());
+
+    document.querySelectorAll('[data-install-platform]').forEach((button) => {
+      button.addEventListener('click', () => selectInstallPlatform(button.dataset.installPlatform));
+    });
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      state.deferredInstallPrompt = event;
+      updateInstallPromptButton();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      state.deferredInstallPrompt = null;
+      updateInstallPromptButton();
+      $('installFeedback').textContent = 'Aplicativo instalado. Agora você pode abrir pelo ícone Impressão na tela inicial.';
+      $('installFeedback').hidden = false;
+    });
+
+    $('installPromptButton').addEventListener('click', async () => {
+      const installEvent = state.deferredInstallPrompt;
+      if (!installEvent) return;
+
+      const button = $('installPromptButton');
+      button.disabled = true;
+      button.textContent = 'Abrindo instalação…';
+
+      try {
+        await installEvent.prompt();
+        const choice = await installEvent.userChoice;
+        $('installFeedback').textContent = choice?.outcome === 'accepted'
+          ? 'Instalação confirmada. Procure o ícone Impressão na tela inicial.'
+          : 'A instalação não foi concluída. Você ainda pode seguir os passos acima pelo menu do Chrome.';
+        $('installFeedback').hidden = false;
+      } catch {
+        $('installFeedback').textContent = 'Não foi possível abrir a instalação automática. Use o menu de três pontinhos do Chrome.';
+        $('installFeedback').hidden = false;
+      } finally {
+        state.deferredInstallPrompt = null;
+        button.disabled = false;
+        button.textContent = 'Instalar aplicativo';
+        updateInstallPromptButton();
+      }
+    });
+  }
+
   function selectTab(tab) {
     state.activeTab = tab;
     document.querySelectorAll('.tab-panel').forEach((panel) => {
@@ -443,6 +527,7 @@
   }
 
   function bindEvents() {
+    setupInstallGuide();
     $('loginForm').addEventListener('submit', signIn);
     $('refreshButton').addEventListener('click', () => loadData());
     $('logoutButton').addEventListener('click', async () => {

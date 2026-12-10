@@ -29,6 +29,66 @@
         <h1>O controle da impressão, no seu bolso.</h1>
         <p>Entre com o mesmo acesso utilizado no painel de atendimento da Sanja.</p>
       </div>
+      <section id="installGuide" class="install-guide" aria-labelledby="installGuideTitle">
+        <div class="install-guide-head">
+          <span class="install-guide-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="6" y="2.75" width="12" height="18.5" rx="2.2"/><path d="M10 17.5h4"/></svg>
+          </span>
+          <div>
+            <h2 id="installGuideTitle">Instale no celular</h2>
+            <p>Adicione à tela inicial para abrir a Impressão como um aplicativo.</p>
+          </div>
+        </div>
+
+        <div class="install-platform-switch" role="group" aria-label="Escolha seu celular">
+          <button class="install-platform-button is-active" type="button" data-install-platform="ios" aria-controls="installInstructionsIos" aria-pressed="true">iPhone</button>
+          <button class="install-platform-button" type="button" data-install-platform="android" aria-controls="installInstructionsAndroid" aria-pressed="false">Android</button>
+        </div>
+
+        <div id="installInstructionsIos" class="install-instructions">
+          <ol class="install-steps">
+            <li>
+              <span class="install-step-number">1</span>
+              <div><strong>Abra este endereço no Safari</strong><p>A instalação no iPhone precisa ser feita pelo Safari, não por dentro do WhatsApp ou Instagram.</p></div>
+            </li>
+            <li>
+              <span class="install-step-number">2</span>
+              <div><strong>Toque em Compartilhar</strong><p>É o ícone de um quadrado com uma seta para cima. Ele pode aparecer na barra ou no menu da página.</p></div>
+            </li>
+            <li>
+              <span class="install-step-number">3</span>
+              <div><strong>Escolha “Adicionar à Tela de Início”</strong><p>Role as opções do menu. Se não aparecer, vá até o fim, toque em “Editar Ações” e adicione “Adicionar à Tela de Início”.</p></div>
+            </li>
+            <li>
+              <span class="install-step-number">4</span>
+              <div><strong>Ative “Abrir como App da Web” e toque em Adicionar</strong><p>O ícone Impressão aparecerá na tela inicial do iPhone.</p></div>
+            </li>
+          </ol>
+        </div>
+
+        <div id="installInstructionsAndroid" class="install-instructions" hidden>
+          <button id="installPromptButton" class="install-prompt-button" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v3h14v-3"/></svg>
+            Instalar aplicativo
+          </button>
+          <ol class="install-steps">
+            <li>
+              <span class="install-step-number">1</span>
+              <div><strong>Abra este endereço no Google Chrome</strong><p>Use o Chrome no celular para instalar o aplicativo.</p></div>
+            </li>
+            <li>
+              <span class="install-step-number">2</span>
+              <div><strong>Abra o menu de três pontinhos (⋮)</strong><p>No lado direito da barra de endereço, toque em Mais (⋮) e escolha “Instalar app” ou “Instalar e criar atalho”.</p></div>
+            </li>
+            <li>
+              <span class="install-step-number">3</span>
+              <div><strong>Confirme em Instalar</strong><p>Depois, procure o ícone Impressão na tela inicial ou na lista de aplicativos.</p></div>
+            </li>
+          </ol>
+        </div>
+        <p id="installFeedback" class="install-feedback" role="status" aria-live="polite" hidden></p>
+      </section>
+
       <form id="loginForm" class="login-form">
         <label for="loginUsername">Usuário</label>
         <input id="loginUsername" name="username" autocomplete="username" value="sanja" required>
@@ -37,12 +97,6 @@
         <button id="loginButton" class="button button-primary" type="submit">Entrar no sistema</button>
         <p id="loginFeedback" class="feedback" role="alert" aria-live="polite"></p>
       </form>
-      <div class="install-note">
-        <span class="install-glyph" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v3h14v-3"/></svg>
-        </span>
-        <p><strong>Instale no iPhone</strong><br>No Safari: Compartilhar → <b>Adicionar à Tela de Início</b>.</p>
-      </div>
     </div>
   </section>
 

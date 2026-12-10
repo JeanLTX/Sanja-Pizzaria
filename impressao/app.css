@@ -30,7 +30,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .login-panel { width: min(calc(100vw - 40px), 440px); min-width: 0; }
 .login-form { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .login-form input, .login-form button { width: 100%; max-width: 100%; min-width: 0; }
-.install-note p { min-width: 0; overflow-wrap: anywhere; }
+
 .brand-lockup, .header-brand { display: flex; align-items: center; gap: 12px; }
 .brand-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 15px; color: #fff; background: linear-gradient(145deg, #9a88ff, #6248df); box-shadow: 0 10px 26px rgba(92,66,232,.28); font-size: 24px; font-weight: 850; }
 .brand-mark.small { width: 38px; height: 38px; border-radius: 12px; font-size: 19px; }
@@ -52,11 +52,33 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .button-primary:hover { background: #806cf2; }
 .button-quiet { color: #c1ccdc; background: transparent; border-color: var(--line); }
 .full-button { width: 100%; margin-top: 16px; }
-.install-note { display: flex; gap: 12px; align-items: flex-start; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.08); color: var(--muted); }
-.install-glyph { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 10px; background: rgba(139,120,255,.13); color: #c0b6ff; }
-.install-glyph svg, .icon-button svg, .nav-item svg, .printer-glyph svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.install-note p { margin: 0; font-size: 12px; line-height: 1.55; }
-.install-note strong { color: var(--text); }
+.install-guide { margin: 27px 0 25px; padding: 16px 14px 14px; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: var(--surface); color: var(--text); }
+.install-guide-head { display: flex; align-items: flex-start; gap: 11px; }
+.install-guide-mark { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 11px; color: #c5bbff; background: rgba(139,120,255,.14); }
+.install-guide-mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.install-guide-head h2 { margin: 0; font-size: 16px; line-height: 1.25; letter-spacing: -.025em; }
+.install-guide-head p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.install-platform-switch { display: flex; gap: 4px; margin: 15px 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: #0b1423; }
+.install-platform-button { min-width: 0; min-height: 40px; flex: 1; border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: transparent; font-size: 13px; font-weight: 750; transition: color .18s ease, background .18s ease, border-color .18s ease; }
+.install-platform-button.is-active { color: #f4f1ff; border-color: rgba(139,120,255,.35); background: #26334a; }
+.install-instructions[hidden] { display: none; }
+.install-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.install-steps li { display: grid; grid-template-columns: 25px minmax(0,1fr); align-items: start; gap: 9px; }
+.install-step-number { width: 25px; height: 25px; display: grid; place-items: center; border: 1px solid rgba(139,120,255,.3); border-radius: 8px; color: #c5bbff; background: rgba(139,120,255,.10); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.install-steps strong { display: block; color: #f0f3fb; font-size: 13px; line-height: 1.4; }
+.install-steps p { margin: 3px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.install-prompt-button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 14px; border: 1px solid rgba(139,120,255,.38); border-radius: 10px; color: #e8e3ff; background: rgba(139,120,255,.16); font-size: 13px; font-weight: 800; }
+.install-prompt-button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.install-feedback { margin: 12px 0 0; padding-top: 11px; border-top: 1px solid rgba(255,255,255,.08); color: var(--green); font-size: 12px; line-height: 1.45; }
+.install-feedback[hidden] { display: none; }
+.install-guide .install-platform-button:active, .install-prompt-button:active { transform: scale(.985); }
+.install-guide svg, .icon-button svg, .nav-item svg, .printer-glyph svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 600px) {
+  .login-screen { align-items: start; padding-top: calc(24px + var(--safe-top)); }
+  .login-copy { margin: 34px 0 22px; }
+  .install-guide { margin: 22px 0 22px; }
+}
+
 .feedback { min-height: 18px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .feedback.is-error { color: var(--red); }
 .feedback.is-success { color: var(--green); }
