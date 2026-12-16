@@ -3597,11 +3597,16 @@ function getSanjaBusinessClock(now = new Date()) {
     return { day: weekday, minutes: Number(values.hour) * 60 + Number(values.minute) };
 }
 
+function isSanjaTestMode() {
+    return new URLSearchParams(window.location.search).get('teste') === '1';
+}
+
 function isClosedToday() {
-    return getSanjaBusinessClock().day === 1; // A pizzaria não abre às segundas-feiras.
+    return !isSanjaTestMode() && getSanjaBusinessClock().day === 1; // A pizzaria não abre às segundas-feiras.
 }
 
 function isOrderingClosedNow(now = new Date()) {
+    if (isSanjaTestMode()) return false;
     const clock = getSanjaBusinessClock(now);
     if (clock.day === 1) return true;
     // Não aceita pedidos antes das 18h nem nos cinco minutos finais do expediente.
