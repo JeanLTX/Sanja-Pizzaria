@@ -3463,6 +3463,8 @@ async function sendToWhatsApp() {
         msg += 'Fa\u00e7a o pagamento Pix aqui: ' + pixPaymentUrl + '\n\n';
     }
 
+    if (isSanjaTestMode()) msg += '*🧪 PEDIDO DE TESTE — NÃO PREPARAR*\n\n';
+
     msg += `*🛒 ITENS DO PEDIDO:*\n`;
     cart.forEach(item => {
         msg += `✅ *${item.quantity}x ${item.name}*\n`;
@@ -3521,7 +3523,8 @@ async function sendToWhatsApp() {
     console.log("Enviando evento de compra para GA4:", { transactionId, total, items: cart });
 
     // Dispara evento de conversão para o Google Analytics (Padrão de E-commerce GA4)
-    if (typeof gtag === 'function') {
+    // Pedidos de teste não devem ser contabilizados como conversões reais.
+    if (!isSanjaTestMode() && typeof gtag === 'function') {
         gtag('event', 'purchase', {
             'transaction_id': transactionId,
             'currency': 'BRL',
