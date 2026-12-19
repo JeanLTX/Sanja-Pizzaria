@@ -1,11 +1,12 @@
 {
   "name": "jean-print-bridge",
-  "version": "0.5.0",
+  "version": "0.6.1",
   "description": "Aplicativo local para impressão de pedidos no Windows.",
   "author": "Impressão",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test escpos.test.js",
     "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
@@ -17,11 +18,19 @@
     "productName": "Impressão",
     "asar": true,
     "icon": "app-icon.ico",
+    "extraResources": [
+      {
+        "from": "raw-print.ps1",
+        "to": "raw-print.ps1"
+      }
+    ],
     "files": [
       "main.js",
       "preload.js",
       "renderer.html",
       "config.example.json",
+      "escpos.js",
+      "raw-print.ps1",
       "app-icon.ico",
       "app-icon.png"
     ],

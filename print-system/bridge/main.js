@@ -3,6 +3,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
+const { buildReceiptCommands } = require('./escpos');
+
+const RAW_PRINT_SCRIPT = app.isPackaged
+    ? path.join(process.resourcesPath, 'raw-print.ps1')
+    : path.join(__dirname, 'raw-print.ps1');
 
 const APP_NAME = 'Impressão';
 const DEFAULT_PRINT_LAYOUT = Object.freeze({
@@ -112,6 +117,7 @@ async function flushPendingCompletions() {
 function normalizeConfig(raw) {
     return {
         ...raw,
+        printEngine: raw?.printEngine === 'escpos' ? 'escpos' : 'electron',
         printLayout: {
             ...DEFAULT_PRINT_LAYOUT,
             ...(raw?.printLayout || {})
@@ -401,6 +407,9 @@ function buildReceipt(job) {
     const money = value => Number(value || 0).toFixed(2).replace('.', ',');
     const establishment = String(config.establishmentName || 'ESTABELECIMENTO').toUpperCase();
     const centeredName = establishment.slice(0, 28).padStart(Math.ceil((28 + establishment.length) / 2), ' ').padEnd(28, ' ');
+    const notes = String(job.notes || '').trim();
+    const tableMatch = job.order_type === 'local' ? notes.match(/^Mesa:\s*(\d+)(?:\s*·\s*)?/i) : null;
+    const receiptNotes = tableMatch ? notes.slice(tableMatch[0].length).trim() : notes;
 
     return [
         '================================',
@@ -420,11 +429,12 @@ function buildReceipt(job) {
         ]),
         '--------------------------------',
         `Subtotal: R$ ${money(job.subtotal)}`,
-        job.order_type === 'pickup' ? 'MODALIDADE: RETIRADA NO LOCAL' : `Entrega: R$ ${money(job.delivery_fee)}`,
+        job.order_type === 'pickup' ? 'MODALIDADE: RETIRADA NO LOCAL' : job.order_type === 'local' ? 'MODALIDADE: CONSUMO NO LOCAL' : `Entrega: R$ ${money(job.delivery_fee)}`,
         `TOTAL: R$ ${money(job.total)}`,
         '--------------------------------',
-        job.order_type !== 'pickup' && job.delivery_region ? `Região: ${job.delivery_region}` : null,
-        job.order_type !== 'pickup' && job.address ? `Endereço: ${job.address}` : null,
+        job.order_type === 'local' && tableMatch ? `Mesa: ${tableMatch[1]}` : null,
+        job.order_type === 'delivery' && job.delivery_region ? `Região: ${job.delivery_region}` : null,
+        job.order_type === 'delivery' && job.address ? `Endereço: ${job.address}` : null,
         job.payment_method ? `Pagamento: ${job.payment_method}` : null,
         String(job.payment_method || '').toLowerCase() === 'pix'
             ? (job.payment_status === 'paid'
@@ -434,7 +444,7 @@ function buildReceipt(job) {
         String(job.payment_method || '').toLowerCase() === 'pix' && job.pix_order_code
             ? `Código Pix: ${job.pix_order_code}`
             : null,
-        job.notes ? `Obs: ${job.notes}` : null,
+        receiptNotes ? `Obs: ${receiptNotes}` : null,
         '================================',
         '',
         ''
@@ -534,10 +544,51 @@ async function printWithWindows(job) {
     if (!config.printerName) throw new Error("Nenhuma impressora foi selecionada. V\u00e1 em Impressora e escolha uma antes de imprimir.");
     const layout = { ...DEFAULT_PRINT_LAYOUT, ...(config.printLayout || {}) };
     const widthMm = Math.max(58, Math.min(80, Number(layout.paperWidthMm) || 80));
-    const printWindow = new BrowserWindow({ show:false, width:Math.ceil(widthMm*96/25.4), height:1200, backgroundColor:"#ffffff", autoHideMenuBar:true, webPreferences:{ sandbox:true, contextIsolation:true, nodeIntegration:false } });
+    const printWindow = new BrowserWindow({ show:false, frame:false, useContentSize:true, width:Math.ceil(widthMm*96/25.4), height:1200, backgroundColor:"#ffffff", autoHideMenuBar:true, webPreferences:{ sandbox:true, contextIsolation:true, nodeIntegration:false } });
     try {
         await printWindow.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(buildPrintDocument(receipt, layout)));
         const contentHeightPx = await printWindow.webContents.executeJavaScript("Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)");
+
+        if (config.printEngine === 'escpos') {
+            if (process.platform !== 'win32') throw new Error('A impressão ESC/POS direta está disponível somente no Windows.');
+            const windowWidth = Math.ceil(widthMm * 96 / 25.4);
+            const captureHeight = Math.max(1, Math.ceil(Number(contentHeightPx) || 1));
+            printWindow.setSize(windowWidth, captureHeight, false);
+            await printWindow.webContents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+            const captured = await printWindow.webContents.capturePage({
+                x: 0, y: 0, width: windowWidth, height: captureHeight
+            });
+            if (captured.isEmpty()) throw new Error('Não foi possível gerar a imagem da comanda.');
+            const targetWidth = widthMm <= 58 ? 384 : 576;
+            const rasterImage = captured.resize({ width: targetWidth, quality: 'best' });
+            const rasterSize = rasterImage.getSize();
+            const commands = buildReceiptCommands(rasterImage.toBitmap(), rasterSize.width, rasterSize.height);
+            const temporaryFile = path.join(os.tmpdir(), `sanja-escpos-${process.pid}-${Date.now()}.bin`);
+            try {
+                fs.writeFileSync(temporaryFile, commands);
+                await new Promise((resolve, reject) => {
+                    execFile('powershell.exe', [
+                        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                        '-File', RAW_PRINT_SCRIPT,
+                        '-PrinterName', config.printerName,
+                        '-FilePath', temporaryFile
+                    ], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+                        if (error) {
+                            const detail = String(stderr || stdout || error.message).trim();
+                            log('Falha no envio RAW ESC/POS pelo spooler do Windows', error);
+                            reject(new Error(detail || 'O Windows não aceitou os dados ESC/POS.'));
+                            return;
+                        }
+                        resolve(stdout.trim());
+                    });
+                });
+                log(`Comanda enviada em ESC/POS RAW (${rasterSize.width} x ${rasterSize.height} dots).`);
+                return { test: false, output: null, engine: 'escpos' };
+            } finally {
+                try { fs.unlinkSync(temporaryFile); } catch {}
+            }
+        }
+
         const heightMicrons = Math.max(40000, Math.ceil(Number(contentHeightPx || 1) * 25400 / 96) + 8000);
         return await new Promise((resolve,reject) => {
             printWindow.webContents.print({ silent:true, deviceName:config.printerName, printBackground:true, color:false, margins:{marginType:"none"}, pageSize:{width:widthMm*1000,height:heightMicrons}, scaleFactor:100 }, (success,failureReason) => {

@@ -6,6 +6,7 @@
   "establishmentName": "",
   "printerId": "",
   "printerName": "",
+  "printEngine": "electron",
   "pollIntervalMs": 3000,
   "autoPrint": false,
   "testMode": true,
