@@ -488,24 +488,24 @@ const CATEGORIES = [
 
 // ENTREGA
 // Taxas fixas por região informadas pela Sanja.
-// Regiões conhecidas usam as taxas fixas do Luan; regiões não identificadas usam rota e R$ 1,50/km ida e volta (mínimo R$ 4,00).
+// Regiões conhecidas usam as taxas fixas do Luan; regiões não identificadas usam rota e R$ 1,50/km ida e volta (mínimo R$ 5,00).
 const TAXAS_ENTREGA = [
-    { id: 'centro', name: 'Centro', fee: 4.00 },
-    { id: 'alto-da-gloria', name: 'Alto da Glória', fee: 4.00 },
-    { id: 'alvorada', name: 'Alvorada', fee: 4.00 },
-    { id: 'aparecida', name: 'Aparecida', fee: 4.00 },
-    { id: 'avenida', name: 'Avenida', fee: 4.00 },
-    { id: 'bela-vista', name: 'Bela Vista', fee: 4.00 },
-    { id: 'chacara-abel-pinheiro', name: 'Chácara Abel Pinheiro', fee: 4.00 },
-    { id: 'estacao', name: 'Estação', fee: 4.00 },
-    { id: 'horizonte-azul', name: 'Horizonte Azul', fee: 4.00 },
-    { id: 'jardim-vargem-grande', name: 'Jardim Vargem Grande', fee: 4.00 },
-    { id: 'nossa-senhora-aparecida', name: 'Nossa Senhora Aparecida', fee: 4.00 },
-    { id: 'rodovia', name: 'Rodovia', fee: 4.00 },
-    { id: 'sao-francisco', name: 'São Francisco', fee: 4.00 },
-    { id: 'tijuco-preto', name: 'Tijuco Preto', fee: 4.00 },
-    { id: 'vargem-grande', name: 'Vargem Grande', fee: 4.00 },
-    { id: 'virgem-grande', name: 'Virgem Grande', fee: 4.00 },
+    { id: 'centro', name: 'Centro', fee: 5.00 },
+    { id: 'alto-da-gloria', name: 'Alto da Glória', fee: 5.00 },
+    { id: 'alvorada', name: 'Alvorada', fee: 5.00 },
+    { id: 'aparecida', name: 'Aparecida', fee: 5.00 },
+    { id: 'avenida', name: 'Avenida', fee: 5.00 },
+    { id: 'bela-vista', name: 'Bela Vista', fee: 5.00 },
+    { id: 'chacara-abel-pinheiro', name: 'Chácara Abel Pinheiro', fee: 5.00 },
+    { id: 'estacao', name: 'Estação', fee: 5.00 },
+    { id: 'horizonte-azul', name: 'Horizonte Azul', fee: 5.00 },
+    { id: 'jardim-vargem-grande', name: 'Jardim Vargem Grande', fee: 5.00 },
+    { id: 'nossa-senhora-aparecida', name: 'Nossa Senhora Aparecida', fee: 5.00 },
+    { id: 'rodovia', name: 'Rodovia', fee: 5.00 },
+    { id: 'sao-francisco', name: 'São Francisco', fee: 5.00 },
+    { id: 'tijuco-preto', name: 'Tijuco Preto', fee: 5.00 },
+    { id: 'vargem-grande', name: 'Vargem Grande', fee: 5.00 },
+    { id: 'virgem-grande', name: 'Virgem Grande', fee: 5.00 },
     { id: 'cidade', name: 'Outra região (calcular pelo trajeto)', fee: null },
     { id: 'boa-vista', name: 'Boa Vista', fee: 30.00 },
     { id: 'anhumas', name: 'Anhumas', fee: 25.00 },
@@ -854,7 +854,7 @@ async function calculateRouteDeliveryFee() {
             checkoutData.routeQuote = { ...payload, key };
             checkoutData.routeCalculationStatus = 'success';
             const minimumNote = Number(payload.calculatedRoundTripFee) < Number(payload.minimumFee)
-                ? '; aplicada a taxa minima de R$ 4,00'
+                ? '; aplicada a taxa minima de R$ 5,00'
                 : '';
             const originApproximationNote = payload.originApproximate
                 ? ' O número 56 não foi confirmado pelo mapa; usamos um ponto de referência da Praça Sagrados Corações, então o frete é estimado.'
@@ -3483,7 +3483,7 @@ async function sendToWhatsApp() {
         const quote = checkoutData.routeQuote;
         msg += '*Dist\u00e2ncia estimada da rota (ida):* ' + Number(quote.distanceKm).toFixed(2) + ' km\n';
         msg += '*C\u00e1lculo do frete:* ida e volta x R$ 1,50/km';
-        if (Number(quote.calculatedRoundTripFee) < Number(quote.minimumFee)) msg += ' (taxa m\u00ednima R$ 4,00)';
+        if (Number(quote.calculatedRoundTripFee) < Number(quote.minimumFee)) msg += ' (taxa m\u00ednima R$ 5,00)';
         msg += '\n';
         if (quote.originApproximate) msg += '*Observação:* o número 56 não foi confirmado pelo mapa; foi usado um ponto de referência da Praça Sagrados Corações, então o frete é estimado.' + '\n';
     }

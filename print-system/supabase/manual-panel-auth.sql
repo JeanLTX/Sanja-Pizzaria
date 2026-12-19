@@ -83,7 +83,7 @@ begin
     raise exception 'Informe o nome do cliente.';
   end if;
 
-  if coalesce(p_order_type, '') not in ('delivery', 'pickup') then
+  if coalesce(p_order_type, '') not in ('delivery', 'pickup', 'local') then
     raise exception 'Tipo de pedido inválido.';
   end if;
 
@@ -92,8 +92,8 @@ begin
     raise exception 'Informe o endereço de entrega.';
   end if;
 
-  if p_order_type = 'pickup' and coalesce(p_delivery_fee, 0) <> 0 then
-    raise exception 'Pedidos para retirada não podem cobrar taxa de entrega.';
+  if p_order_type <> 'delivery' and coalesce(p_delivery_fee, 0) <> 0 then
+    raise exception 'Pedidos sem entrega não podem cobrar taxa de entrega.';
   end if;
 
   if coalesce(p_subtotal, 0) < 0

@@ -278,7 +278,7 @@ async function calculateDrivingRoute(
   }
   const distanceKm = distanceMeters / 1000;
   const calculatedRoundTripFee = Math.round(distanceKm * 2 * 1.5 * 100) / 100;
-  const fee = Math.max(4, calculatedRoundTripFee);
+  const fee = Math.max(5, calculatedRoundTripFee);
   return {
     ok: true,
     action: "route",
@@ -290,7 +290,7 @@ async function calculateDrivingRoute(
     durationSeconds: Number.isFinite(durationSeconds) ? durationSeconds : null,
     ratePerKm: 1.5,
     roundTripMultiplier: 2,
-    minimumFee: 4,
+    minimumFee: 5,
     calculatedRoundTripFee,
     fee,
   };
